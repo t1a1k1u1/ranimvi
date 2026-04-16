@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+.eggs/
+*.whl
+pip-wheel-metadata/
+
+# 仮想環境
+.venv/
+venv/
+env/
+ENV/
+
+# PyInstaller ビルド成果物
+build/
+dist/
+*.spec.bak
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ログ
+*.log
