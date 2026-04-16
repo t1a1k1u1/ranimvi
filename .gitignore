@@ -33,3 +33,6 @@ desktop.ini
 
 # ログ
 *.log
+
+# Claude Code
+CLAUDE.md
