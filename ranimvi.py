@@ -27,7 +27,7 @@ DEFAULT_INTERVAL = 5.0
 
 
 class IntervalDialog(tk.Toplevel):
-    def __init__(self, parent, current_seconds):
+    def __init__(self, parent, current_seconds, current_prob):
         super().__init__(parent)
         self.title("表示間隔の設定")
         self.resizable(False, False)
@@ -39,6 +39,7 @@ class IntervalDialog(tk.Toplevel):
         frame = tk.Frame(self, padx=20, pady=15)
         frame.pack(fill=tk.BOTH, expand=True)
 
+        # --- 表示間隔 ---
         tk.Label(frame, text="表示間隔（秒）:").pack(anchor=tk.W)
 
         self._label_var = tk.StringVar(value=f"{current_seconds} 秒")
@@ -55,10 +56,32 @@ class IntervalDialog(tk.Toplevel):
         )
         scale.pack()
 
-        row = tk.Frame(frame, pady=(4, 0))
+        row = tk.Frame(frame)
         tk.Label(row, text="1秒").pack(side=tk.LEFT)
         tk.Label(row, text="30秒").pack(side=tk.RIGHT)
-        row.pack(fill=tk.X)
+        row.pack(fill=tk.X, pady=(4, 0))
+
+        # --- 目印の表示確率 ---
+        tk.Label(frame, text="目印の表示確率:").pack(anchor=tk.W, pady=(16, 0))
+
+        self._prob_label_var = tk.StringVar(value=f"{current_prob} %")
+        tk.Label(frame, textvariable=self._prob_label_var, font=("", 12, "bold")).pack(pady=(4, 8))
+
+        self._prob_var = tk.IntVar(value=int(current_prob))
+        prob_scale = ttk.Scale(
+            frame,
+            from_=0, to=100,
+            orient=tk.HORIZONTAL,
+            variable=self._prob_var,
+            length=260,
+            command=self._on_prob_scale
+        )
+        prob_scale.pack()
+
+        prob_row = tk.Frame(frame)
+        tk.Label(prob_row, text="0%").pack(side=tk.LEFT)
+        tk.Label(prob_row, text="100%").pack(side=tk.RIGHT)
+        prob_row.pack(fill=tk.X, pady=(4, 0))
 
         btn_frame = tk.Frame(self, padx=20, pady=10)
         btn_frame.pack(fill=tk.X)
@@ -79,8 +102,14 @@ class IntervalDialog(tk.Toplevel):
         v = int(self._scale_var.get())
         self._label_var.set(f"{v} 秒")
 
+    def _on_prob_scale(self, _=None):
+        raw = self._prob_var.get()
+        snapped = round(raw / 10) * 10
+        self._prob_var.set(snapped)
+        self._prob_label_var.set(f"{snapped} %")
+
     def _ok(self):
-        self.result = int(self._scale_var.get())
+        self.result = (int(self._scale_var.get()), int(self._prob_var.get()))
         self.destroy()
 
     def _cancel(self):
@@ -100,6 +129,7 @@ class RanimviApp:
         self._photo = None
         self._resize_after_id = None
         self._current_path: Path | None = None
+        self._marker_prob: int = 0
 
         self.root.title("ranimvi")
         self.root.geometry("800x600")
@@ -114,7 +144,7 @@ class RanimviApp:
         self.root.bind("<KeyPress>", self._on_key)
 
         self._menu = tk.Menu(self.root, tearoff=0)
-        self._menu.add_command(label="表示間隔の設定...", command=self._open_interval_dialog)
+        self._menu.add_command(label="設定...", command=self._open_interval_dialog)
         self._menu.add_command(label="フォルダを変更...", command=self._change_folder)
         self._menu.add_separator()
         self._menu.add_command(label="終了", command=self.root.destroy)
@@ -165,6 +195,7 @@ class RanimviApp:
         path = self._images[self._index]
         self._current_path = path
         self._render(path)
+        self._update_marker()
         self._update_title()
 
     def _render(self, path: Path):
@@ -209,6 +240,21 @@ class RanimviApp:
         paused = " [停止中]" if self._paused else ""
         self.root.title(f"ranimvi - {name} ({idx}/{total}){paused}")
 
+    def _update_marker(self):
+        self._canvas.delete("marker")
+        if self._marker_prob > 0 and random.randint(1, 100) <= self._marker_prob:
+            r = 7
+            margin = 14
+            cw = self._canvas.winfo_width()
+            if cw < 10:
+                cw = 800
+            x = cw - margin
+            y = margin
+            self._canvas.create_oval(
+                x - r, y - r, x + r, y + r,
+                fill="#FF4444", outline="", tags="marker"
+            )
+
     def _on_left_click(self, _event):
         self._paused = not self._paused
         if self._paused:
@@ -250,9 +296,11 @@ class RanimviApp:
 
     def _open_interval_dialog(self):
         current_sec = self.interval_ms // 1000
-        dlg = IntervalDialog(self.root, current_sec)
+        dlg = IntervalDialog(self.root, current_sec, self._marker_prob)
         if dlg.result is not None:
-            self.interval_ms = dlg.result * 1000
+            new_sec, new_prob = dlg.result
+            self.interval_ms = new_sec * 1000
+            self._marker_prob = new_prob
             if not self._paused:
                 self._schedule_next()
 
